@@ -36,7 +36,7 @@ tj:
       endpoint: "*******"
       bucket: "*******"
   tencent:
-    appId: 1259405500
+    appId: ${tj.tencent.appId}
     secretId: ${tj.tencent.secretId}
     secretKey: ${tj.tencent.secretKey}
     vod:
