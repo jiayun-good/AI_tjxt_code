@@ -1,8 +1,12 @@
 package com.tianji.aigc.service.impl;
 
+import cn.hutool.core.util.IdUtil;
+import com.tianji.aigc.config.ToolResultHolder;
+import com.tianji.aigc.constants.Constant;
 import com.tianji.aigc.enums.ChatEventTypeEnum;
 import com.tianji.aigc.service.ChatService;
 import com.tianji.aigc.vo.ChatEventVO;
+import com.tianji.common.utils.CollUtils;
 import com.tianji.common.utils.UserContext;
 import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
@@ -34,15 +38,20 @@ public class ChatServiceImpl implements ChatService {
         String conversationId = this.getConversationId(sessionId);
         //停止会话key
         String generateKey = "CHAT:GENERATE:" + sessionId;
+        // 生成请求id
+        var requestId = IdUtil.fastSimpleUUID();
+
         return this.chatClient.prompt()
                 .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .toolContext(Map.of(Constant.REQUEST_ID, requestId)) //通过工具上下文传递参数
                 .user(question)
                 .stream()
                 .chatResponse()
                 //.doFirst(()->GENERATE_STATUS.put(sessionId,true)) //生成开始时，设置标识
                 .doFirst(()->stringRedisTemplate.opsForValue().set(generateKey,"true",5, TimeUnit.MINUTES))
+               /*统一在doFinally处理
                 .doOnError(throwable -> stringRedisTemplate.delete(generateKey)) //异常结束，删除标识
-                .doOnComplete(()->stringRedisTemplate.delete(generateKey))//正常结束，删除标识
+                .doOnComplete(()->stringRedisTemplate.delete(generateKey))//正常结束，删除标识*/
                 .takeWhile(chatResponse ->
                     {   String status =stringRedisTemplate.opsForValue().get(generateKey);
                         return "true".equals(status);})//判断后续是否继续生成
@@ -55,9 +64,27 @@ public class ChatServiceImpl implements ChatService {
                             .eventType(ChatEventTypeEnum.DATA.getValue())
                             .build();
                 })
+                .concatWith(Flux.defer(()->{
+                    // 通过请求id获取到参数列表，如果不为空，就将其追加到返回结果中
+                    Map<String, Object> stringObjectMap = ToolResultHolder.get(requestId);
+                    if (CollUtils.isNotEmpty(stringObjectMap)) {
+                        ChatEventVO chatEventVO = ChatEventVO.builder()
+                                .eventData(stringObjectMap)
+                                .eventType(ChatEventTypeEnum.PARAM.getValue())
+                                .build();
+                        return Flux.just(chatEventVO);
+                    }
+                    // 为空时返回空 Flux
+                    return Flux.empty();  // 👈 必须返回
+                }))
                 .concatWith(Flux.just(ChatEventVO.builder()  // 标记输出结束
                         .eventType(ChatEventTypeEnum.STOP.getValue())
-                        .build()));
+                        .build()))
+                .doFinally(signalType->{
+                    //确保所有操作完成后再删除
+                    ToolResultHolder.remove(requestId);
+                    stringRedisTemplate.delete(generateKey);
+                });
 
     }
 
