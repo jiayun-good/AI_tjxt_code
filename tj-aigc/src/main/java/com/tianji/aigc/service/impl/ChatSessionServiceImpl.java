@@ -6,15 +6,22 @@ import cn.hutool.core.util.RandomUtil;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tianji.aigc.config.SessionProperties;
 import com.tianji.aigc.entity.ChatSession;
+import com.tianji.aigc.enums.MessageTypeEnum;
 import com.tianji.aigc.mapper.ChatSessionMapper;
+import com.tianji.aigc.service.ChatService;
 import com.tianji.aigc.service.ChatSessionService;
+import com.tianji.aigc.vo.MessageVO;
 import com.tianji.aigc.vo.SessionVO;
 import com.tianji.common.utils.UserContext;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.messages.Message;
+import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -44,5 +51,27 @@ public class ChatSessionServiceImpl extends ServiceImpl<ChatSessionMapper, ChatS
 
         return RandomUtil.randomEleList(sessionProperties.getExamples(), num);
 
+    }
+
+    private final ChatMemory chatMemory;
+    //查询单个历史对话详情
+    @Override
+    public List<MessageVO> queryBySessionId(String sessionId) {
+        // 根据会话ID获取对话ID
+        String conversationId = ChatService.getConversationId(sessionId);
+        // 从Redis中获取历史消息
+        List<Message> messages = this.chatMemory.get(conversationId);
+        // 过滤并转换消息列表
+        List<MessageVO> messageVOList  = messages.stream()
+                .filter(item -> item.getMessageType() == MessageType.ASSISTANT || item.getMessageType() == MessageType.USER)
+                .map(item -> {
+                    MessageVO vo = new MessageVO();
+                    vo.setContent(item.getText());
+                    vo.setType(MessageTypeEnum.valueOf(item.getMessageType().name()));//type = MessageTypeEnum.ASSISTANT
+                    return vo;
+                }).collect(Collectors.toList());
+
+
+        return messageVOList;
     }
 }
