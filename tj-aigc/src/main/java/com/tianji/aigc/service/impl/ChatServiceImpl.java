@@ -40,10 +40,14 @@ public class ChatServiceImpl implements ChatService {
         String generateKey = "CHAT:GENERATE:" + sessionId;
         // 生成请求id
         var requestId = IdUtil.fastSimpleUUID();
+        // 获取用户id
+        var userId = UserContext.getUser();
 
         return this.chatClient.prompt()
                 .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, conversationId))
-                .toolContext(Map.of(Constant.REQUEST_ID, requestId)) //通过工具上下文传递参数
+                .toolContext(Map.of( //通过工具上下文传递参数-ToolContext 内部存储结构就是 Map，所以用Map.of
+                        Constant.REQUEST_ID,requestId,
+                        Constant.USER_ID, userId))
                 .user(question)
                 .stream()
                 .chatResponse()
@@ -56,15 +60,30 @@ public class ChatServiceImpl implements ChatService {
                     {   String status =stringRedisTemplate.opsForValue().get(generateKey);
                         return "true".equals(status);})//判断后续是否继续生成
                 .map(chatResponse -> {
+                     /**对于响应结果进行处理，如果是最后一条数据，就把此次消息id放到内存中
+                      *主要用于存储消息数据到 redis中，可以根据消息di获取的请求id，再通过请求id就可以获取到参数列表了
+                      *从而解决，在历史聊天记录中没有外参数的问题*/
+
+
                     // 获取大模型的输出的内容
                     String text = chatResponse.getResult().getOutput().getText();
+                    //获取消息id
+                    String messageId = chatResponse.getMetadata().getId();
+                    //优化-只需要在最后结束，也就是结束原因为STOP时才需要将会话存储
+                    String finishReason = chatResponse.getResult().getMetadata().getFinishReason();
+                    if(finishReason.equals(Constant.STOP)){
+                        //将消息id和请求id关联
+                        ToolResultHolder.put(messageId,Constant.REQUEST_ID,requestId);
+                    }
+
+
                     // 封装响应对象
                     return ChatEventVO.builder()
                             .eventData(text)
                             .eventType(ChatEventTypeEnum.DATA.getValue())
                             .build();
                 })
-                .concatWith(Flux.defer(()->{
+                .concatWith(Flux.defer(()->{ //// ai生成文本后，调用的工具
                     // 通过请求id获取到参数列表，如果不为空，就将其追加到返回结果中
                     Map<String, Object> stringObjectMap = ToolResultHolder.get(requestId);
                     if (CollUtils.isNotEmpty(stringObjectMap)) {

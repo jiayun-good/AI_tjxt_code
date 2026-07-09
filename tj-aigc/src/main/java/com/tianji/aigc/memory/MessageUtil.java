@@ -1,8 +1,15 @@
 package com.tianji.aigc.memory;
 
 import cn.hutool.core.bean.BeanUtil;
+import cn.hutool.core.convert.Convert;
+import cn.hutool.core.util.ObjectUtil;
 import cn.hutool.json.JSONUtil;
+import com.tianji.aigc.config.ToolResultHolder;
+import com.tianji.aigc.constants.Constant;
 import org.springframework.ai.chat.messages.*;
+import org.stringtemplate.v4.ST;
+
+import java.util.Map;
 
 /**
  * 消息转换工具类，提供消息对象与JSON字符串之间的转换功能，主要用于Redis存储格式转换
@@ -21,6 +28,33 @@ public class MessageUtil {
         myMessage.setTextContent(message.getText());
         if (message instanceof AssistantMessage assistantMessage) {
             myMessage.setToolCalls(assistantMessage.getToolCalls());
+            /// //params 是 AI 决策的产物，应该伴随 AssistantMessage
+            //获取消息id- messageId
+            String messageId = Convert.toStr(message.getMetadata().get(Constant.ID));
+
+            /**
+             * ToolResultHolder = {
+             *      // 第一层 key：messageId
+             *     "198bba-427-9c-6132-5a84f06a28": {
+             *         // 第二层：具体的键值对
+             *         "requestId": "a37ad7ce6a2c4d4ea1c70e73bb37d53"
+             *      },
+             *      // 第一层 key：requestId（存储业务数据时用的）
+             *     "a37ad7ce6a2c4d4ea1c70e73bb37d53": {
+             *         "prePlaceOrder": {...},
+             *         "courseInfo": {...}
+             *     }
+             * }
+            * */
+            //通过ToolResultHolder获取请求id- requestId
+            String requestId = Convert.toStr(ToolResultHolder.get(messageId, Constant.REQUEST_ID));
+            Map<String, Object> stringObjectMap = ToolResultHolder.get(requestId);
+            if(ObjectUtil.isNotEmpty(stringObjectMap)){
+                myMessage.setParams(stringObjectMap);
+            }
+            //用完以后清除messageId
+            ToolResultHolder.remove(messageId);
+
         }
 
         if (message instanceof ToolResponseMessage toolResponseMessage) {
