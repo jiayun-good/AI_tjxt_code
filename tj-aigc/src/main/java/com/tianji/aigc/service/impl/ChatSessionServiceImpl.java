@@ -8,6 +8,7 @@ import com.tianji.aigc.config.SessionProperties;
 import com.tianji.aigc.entity.ChatSession;
 import com.tianji.aigc.enums.MessageTypeEnum;
 import com.tianji.aigc.mapper.ChatSessionMapper;
+import com.tianji.aigc.memory.MyAssistantMessage;
 import com.tianji.aigc.service.ChatService;
 import com.tianji.aigc.service.ChatSessionService;
 import com.tianji.aigc.vo.MessageVO;
@@ -65,6 +66,14 @@ public class ChatSessionServiceImpl extends ServiceImpl<ChatSessionMapper, ChatS
         List<MessageVO> messageVOList  = messages.stream()
                 .filter(item -> item.getMessageType() == MessageType.ASSISTANT || item.getMessageType() == MessageType.USER)
                 .map(item -> {
+                    if(item instanceof MyAssistantMessage){
+                        //消息列表中确实存入了 MyAssistantMessage 对象时
+                        MessageVO vo = new MessageVO();
+                        vo.setContent(item.getText());
+                        vo.setType(MessageTypeEnum.valueOf(item.getMessageType().name()));//type = MessageTypeEnum.ASSISTANT
+                        vo.setParams(((MyAssistantMessage) item).getParams()); //如果是
+                        return vo;
+                    }
                     MessageVO vo = new MessageVO();
                     vo.setContent(item.getText());
                     vo.setType(MessageTypeEnum.valueOf(item.getMessageType().name()));//type = MessageTypeEnum.ASSISTANT
