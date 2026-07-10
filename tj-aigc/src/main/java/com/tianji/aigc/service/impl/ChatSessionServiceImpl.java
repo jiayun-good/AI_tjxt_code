@@ -67,7 +67,7 @@ public class ChatSessionServiceImpl extends ServiceImpl<ChatSessionMapper, ChatS
                 .filter(item -> item.getMessageType() == MessageType.ASSISTANT || item.getMessageType() == MessageType.USER)
                 .map(item -> {
                     if(item instanceof MyAssistantMessage){
-                        //消息列表中确实存入了 MyAssistantMessage 对象时
+                        //消息列表中确实存入了 MyAssistantMessage 对象时-所有ai回复都是MyAssistantMessage
                         MessageVO vo = new MessageVO();
                         vo.setContent(item.getText());
                         vo.setType(MessageTypeEnum.valueOf(item.getMessageType().name()));//type = MessageTypeEnum.ASSISTANT

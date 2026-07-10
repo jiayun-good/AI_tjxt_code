@@ -1,0 +1,58 @@
+package com.tianji.aigc.controller;
+
+import cn.hutool.core.collection.CollStreamUtil;
+import jakarta.annotation.Resource;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.ai.document.Document;
+import org.springframework.ai.embedding.Embedding;
+import org.springframework.ai.embedding.EmbeddingModel;
+import org.springframework.ai.embedding.EmbeddingResponse;
+import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@Slf4j
+@RestController
+@RequestMapping("/embedding")
+@RequiredArgsConstructor
+public class EmbeddingController {
+    private final VectorStore vectorStore;
+    private final EmbeddingModel embeddingModel;
+
+    //文本转向量
+    @PostMapping
+    public void saveVectorStore(@RequestParam("messages") List<String> messages) {
+        log.info("保存到向量数据库中，消息数据：{}", messages);
+        //构建文档
+        List<Document> documents = messages.stream()
+                .map(item -> new Document(item))
+                .toList();
+        //存储到向量数据库中
+        this.vectorStore.add(documents);
+        log.info("保存到向量数据库成功, 数量：{}", messages.size());
+    }
+
+    //内容搜索
+    @GetMapping("/search")
+    public List<Document> search(@RequestParam("message") String message){
+        return this.vectorStore.similaritySearch(SearchRequest.builder().query(message).topK(5).build());
+    }
+    //搜索全部
+    @GetMapping("/search/all")
+    public List<Document> searchAll(){
+        return this.vectorStore.similaritySearch(SearchRequest.builder().query("").topK(999).build());
+    }
+    //根据ids删除向量数据库中的数据
+    @DeleteMapping
+    public void deleteVectorStore(@RequestParam("ids") List<String> ids){
+        this.vectorStore.delete(ids);
+    }
+    //将文本转向量
+    @GetMapping
+    public EmbeddingResponse embed(String message){
+        return this.embeddingModel.embedForResponse(List.of(message));
+    }
+}

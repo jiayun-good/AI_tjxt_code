@@ -12,7 +12,10 @@ import jakarta.annotation.Resource;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -31,6 +34,7 @@ public class ChatServiceImpl implements ChatService {
     private static final Map<String,Boolean> GENERATE_STATUS = new ConcurrentHashMap<>();*/
     @Resource
     private StringRedisTemplate stringRedisTemplate;
+    private final VectorStore vectorStore;
 
     @Override
     public Flux<ChatEventVO> chat(String question, String sessionId) {
@@ -43,8 +47,19 @@ public class ChatServiceImpl implements ChatService {
         // 获取用户id
         var userId = UserContext.getUser();
 
+        //// 创建RAG增强
+        QuestionAnswerAdvisor qaAdvisor = QuestionAnswerAdvisor.builder(vectorStore)
+                .searchRequest(
+                        SearchRequest.builder()
+                                .similarityThreshold(0.6d) //设置条件相似度
+                                .topK(6) //设置取结果中的条数
+                                .build()
+                ).build();
+
         return this.chatClient.prompt()
-                .advisors(advisor -> advisor.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .advisors(advisor -> advisor
+                        .advisors(qaAdvisor) // 设置RAG增强
+                        .param(ChatMemory.CONVERSATION_ID, conversationId))
                 .toolContext(Map.of( //通过工具上下文传递参数-ToolContext 内部存储结构就是 Map，所以用Map.of
                         Constant.REQUEST_ID,requestId,
                         Constant.USER_ID, userId))
