@@ -7,6 +7,7 @@ import com.tianji.aigc.config.ToolResultHolder;
 import com.tianji.aigc.constants.Constant;
 import com.tianji.aigc.enums.ChatEventTypeEnum;
 import com.tianji.aigc.service.ChatService;
+import com.tianji.aigc.service.ChatSessionService;
 import com.tianji.aigc.vo.ChatEventVO;
 import com.tianji.common.utils.CollUtils;
 import com.tianji.common.utils.UserContext;
@@ -39,6 +40,7 @@ public class ChatServiceImpl implements ChatService {
     private final VectorStore vectorStore;
 
     private final SystemPromptConfig systemPromptConfig;
+    private final ChatSessionService chatSessionService;
 
     @Override
     public Flux<ChatEventVO> chat(String question, String sessionId) {
@@ -50,6 +52,9 @@ public class ChatServiceImpl implements ChatService {
         var requestId = IdUtil.fastSimpleUUID();
         // 获取用户id
         var userId = UserContext.getUser();
+
+        // 异步更新会话信息
+        this.chatSessionService.update(sessionId, question, userId);
 
         //// 创建RAG增强
         QuestionAnswerAdvisor qaAdvisor = QuestionAnswerAdvisor.builder(vectorStore)
