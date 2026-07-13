@@ -35,10 +35,11 @@ public class SystemPromptConfig {
             var group = chatConfig.getGroup();
             var timeoutMs = chatConfig.getTimeoutMs();
 
+            //1. 读取nacos中的配置文件
             var config = nacosConfigManager.getConfigService().getConfig(dataId, group, timeoutMs);
             target.set(config);
             log.info("读取{}成功，内容为：{}", target, config);
-
+            //2. 设置监听事件-用于热更新
             nacosConfigManager.getConfigService().addListener(dataId, group, new Listener() {
                 @Override
                 public Executor getExecutor() {

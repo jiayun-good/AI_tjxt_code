@@ -47,13 +47,24 @@ public class MessageUtil {
              * }
             * */
             //通过ToolResultHolder获取请求id- requestId
-            String requestId = Convert.toStr(ToolResultHolder.get(messageId, Constant.REQUEST_ID));
-            Map<String, Object> stringObjectMap = ToolResultHolder.get(requestId);
-            if(ObjectUtil.isNotEmpty(stringObjectMap)){
-                myMessage.setParams(stringObjectMap);
+            if (ObjectUtil.isNotEmpty(messageId)) {
+
+                String requestId = Convert.toStr(
+                        ToolResultHolder.get(messageId, Constant.REQUEST_ID)
+                );
+
+                if(ObjectUtil.isNotEmpty(requestId)){
+
+                    Map<String,Object> params =
+                            ToolResultHolder.get(requestId);
+
+                    if(ObjectUtil.isNotEmpty(params)){
+                        myMessage.setParams(params);
+                    }
+                }
+
+                ToolResultHolder.remove(messageId);
             }
-            //用完以后清除messageId
-            ToolResultHolder.remove(messageId);
 
         }
 

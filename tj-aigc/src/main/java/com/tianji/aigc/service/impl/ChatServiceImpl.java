@@ -1,6 +1,8 @@
 package com.tianji.aigc.service.impl;
 
+import cn.hutool.core.date.DateUtil;
 import cn.hutool.core.util.IdUtil;
+import com.tianji.aigc.config.SystemPromptConfig;
 import com.tianji.aigc.config.ToolResultHolder;
 import com.tianji.aigc.constants.Constant;
 import com.tianji.aigc.enums.ChatEventTypeEnum;
@@ -36,6 +38,8 @@ public class ChatServiceImpl implements ChatService {
     private StringRedisTemplate stringRedisTemplate;
     private final VectorStore vectorStore;
 
+    private final SystemPromptConfig systemPromptConfig;
+
     @Override
     public Flux<ChatEventVO> chat(String question, String sessionId) {
         //获取会话id（userId_对话id）
@@ -57,6 +61,10 @@ public class ChatServiceImpl implements ChatService {
                 ).build();
 
         return this.chatClient.prompt()
+                .system(promptSystem -> promptSystem
+                        .text(this.systemPromptConfig.getChatSystemMessage().get()) // 设置系统提示语
+                        .param("now", DateUtil.now()) // 设置当前时间的参数
+                )
                 .advisors(advisor -> advisor
                         .advisors(qaAdvisor) // 设置RAG增强
                         .param(ChatMemory.CONVERSATION_ID, conversationId))

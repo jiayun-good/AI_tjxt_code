@@ -52,8 +52,10 @@ public class ToolResultHolder {
 
     /**获取某个请求中某个特定工具的结果*/
     public static Object get(String key, String field) {
-        Assert.notNull(key, "key is not null!");
         Assert.notNull(field, "field is not null!");
+        if (key == null) {
+            return null;
+        }
         return Optional.ofNullable(HANDLER_MAP.get(key))
                 .map(map -> map.get(field))
                 .orElse(null);
