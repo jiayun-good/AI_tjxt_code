@@ -14,6 +14,7 @@ import com.tianji.aigc.mapper.ChatSessionMapper;
 import com.tianji.aigc.memory.MyAssistantMessage;
 import com.tianji.aigc.service.ChatService;
 import com.tianji.aigc.service.ChatSessionService;
+import com.tianji.aigc.vo.ChatSessionVO;
 import com.tianji.aigc.vo.MessageVO;
 import com.tianji.aigc.vo.SessionVO;
 import com.tianji.common.utils.UserContext;
@@ -25,7 +26,10 @@ import org.springframework.ai.chat.messages.MessageType;
 import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDateTime;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -113,6 +117,59 @@ public class ChatSessionServiceImpl extends ServiceImpl<ChatSessionMapper, ChatS
         super.updateById(chatSession);
 
 
+    }
+
+    @Override
+    public Map<String, List<ChatSessionVO>> queryHistorySession() {
+
+        // 查询历史会话，限制返回30条
+        List<ChatSession> list = super.query()
+                .eq("user_id", UserContext.getUser())
+                .isNotNull("title")
+                .orderByDesc("update_time")
+                .last("LIMIT 30")
+                .list();
+        //为空处理
+        Long userId = UserContext.getUser();
+        if (CollUtil.isEmpty(list)) {
+            log.info("No chat sessions found for user: {}", userId);
+            return Map.of();
+        }
+
+        // 转换为 ChatSessionVO 列表
+        List<ChatSessionVO> ChatSessionVOList = list.stream().map(item -> {
+            ChatSessionVO chatSessionVO = new ChatSessionVO();
+            chatSessionVO.setSessionId(item.getSessionId());
+            chatSessionVO.setTitle(item.getTitle());
+            chatSessionVO.setUpdateTime(item.getUpdateTime());
+            return chatSessionVO;
+        }).toList();
+
+        final var TODAY = "当天";
+        final var LAST_30_DAYS = "最近30天";
+        final var LAST_YEAR = "最近1年";
+        final var MORE_THAN_YEAR = "1年以上";
+        // 当前时间
+        var now = LocalDateTime.now().toLocalDate();
+        // 按照更新时间分组
+        Map<String, List<ChatSessionVO>> groupedMap = ChatSessionVOList.stream()
+                .collect(Collectors.groupingBy(vo -> {
+                    // 计算两个日期间隔天数
+                    long daysBetween = ChronoUnit.DAYS.between(
+                            vo.getUpdateTime().toLocalDate(), now
+                    );
+                    if (daysBetween == 0) {
+                        return TODAY;
+                    } else if (daysBetween <= 30) {
+                        return LAST_30_DAYS;
+                    } else if (daysBetween <= 365) {
+                        return LAST_YEAR;
+                    } else {
+                        return MORE_THAN_YEAR;
+                    }
+                }));
+
+        return groupedMap;
     }
 
 
