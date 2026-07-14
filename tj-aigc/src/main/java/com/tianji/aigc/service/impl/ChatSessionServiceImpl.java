@@ -6,6 +6,7 @@ import cn.hutool.core.date.LocalDateTimeUtil;
 import cn.hutool.core.util.IdUtil;
 import cn.hutool.core.util.RandomUtil;
 import cn.hutool.core.util.StrUtil;
+import com.baomidou.mybatisplus.extension.conditions.query.QueryChainWrapper;
 import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
 import com.tianji.aigc.config.SessionProperties;
 import com.tianji.aigc.entity.ChatSession;
@@ -170,6 +171,28 @@ public class ChatSessionServiceImpl extends ServiceImpl<ChatSessionMapper, ChatS
                 }));
 
         return groupedMap;
+    }
+
+    @Override
+    public void deleteHistorySession(String sessionId) {
+        //删数据库数据
+        QueryChainWrapper<ChatSession> queryWrapper = super.query()
+                .eq("session_id", sessionId)
+                .eq("user_id", UserContext.getUser());
+        super.remove(queryWrapper);
+        //删redis数据
+        String conversationId = ChatService.getConversationId(sessionId);
+        this.chatMemory.clear(conversationId);
+    }
+
+    @Override
+    public void updateTitle(String sessionId, String title) {
+        //更新数据库
+        super.update()
+                .set("title",title)
+                .eq("session_id", sessionId)
+                .eq("user_id", UserContext.getUser())
+                .update();
     }
 
 
