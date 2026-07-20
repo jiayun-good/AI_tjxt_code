@@ -17,8 +17,10 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
@@ -30,6 +32,11 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 @Service
 @RequiredArgsConstructor
+@ConditionalOnProperty(
+        prefix = "tj.ai",
+        name = "chat-type",
+        havingValue = "ENHANCE"
+)
 public class ChatServiceImpl implements ChatService {
 
     private final ChatClient chatClient;
@@ -41,14 +48,18 @@ public class ChatServiceImpl implements ChatService {
 
     private final SystemPromptConfig systemPromptConfig;
     private final ChatSessionService chatSessionService;
+    private final ChatMemory chatMemory;
 
     @Override
     public Flux<ChatEventVO> chat(String question, String sessionId) {
         //获取会话id（userId_对话id）
-        String conversationId = this.getConversationId(sessionId);
+        String conversationId = ChatService.getConversationId(sessionId);
+        // 大模型输出内容的缓存器，用于在输出中断后的数据存储
+        StringBuilder outputBuilder = new StringBuilder();
+
         //停止会话key
         String generateKey = "CHAT:GENERATE:" + sessionId;
-        // 生成请求id
+        // 生成随机请求id
         var requestId = IdUtil.fastSimpleUUID();
         // 获取用户id
         var userId = UserContext.getUser();
@@ -84,6 +95,10 @@ public class ChatServiceImpl implements ChatService {
                /*统一在doFinally处理
                 .doOnError(throwable -> stringRedisTemplate.delete(generateKey)) //异常结束，删除标识
                 .doOnComplete(()->stringRedisTemplate.delete(generateKey))//正常结束，删除标识*/
+                .doOnCancel(() -> {
+                    // 当输出被取消时，保存输出的内容到历史记录中
+                    this.saveStopHistoryRecord(conversationId, outputBuilder.toString());
+                })
                 .takeWhile(chatResponse ->
                     {   String status =stringRedisTemplate.opsForValue().get(generateKey);
                         return "true".equals(status);})//判断后续是否继续生成
@@ -95,6 +110,8 @@ public class ChatServiceImpl implements ChatService {
 
                     // 获取大模型的输出的内容
                     String text = chatResponse.getResult().getOutput().getText();
+                    // 追加到输出内容中
+                    outputBuilder.append(text);
                     //获取消息id
                     String messageId = chatResponse.getMetadata().getId();
                     //优化-只需要在最后结束，也就是结束原因为STOP时才需要将会话存储
@@ -135,19 +152,21 @@ public class ChatServiceImpl implements ChatService {
 
     }
 
+    /**
+     * 保存停止输出的记录
+     *
+     * @param conversationId 会话id
+     * @param content        大模型输出的内容
+     */
+    private void saveStopHistoryRecord(String conversationId, String content) {
+        this.chatMemory.add(conversationId, new AssistantMessage(content));
+    }
+
     @Override
     public void stop(String sessionId) {
         String generateKey = "CHAT:GENERATE:" + sessionId;
         stringRedisTemplate.delete((generateKey));
     }
 
-    /**
-     * 获取对话id，规则：用户id_会话id
-     *
-     * @param sessionId 会话id
-     * @return 对话id
-     */
-    static String getConversationId(String sessionId) {
-        return UserContext.getUser() + "_" + sessionId;
-    }
+
 }

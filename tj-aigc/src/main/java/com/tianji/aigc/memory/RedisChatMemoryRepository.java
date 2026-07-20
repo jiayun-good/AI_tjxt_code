@@ -7,11 +7,12 @@ import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.data.redis.core.BoundListOperations;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Component;
 
 import java.util.List;
 import java.util.Set;
 
-public class RedisChatMemoryRepository implements ChatMemoryRepository {
+public class RedisChatMemoryRepository implements ChatMemoryRepository, MyChatMemoryRepository  {
 
     // 默认redis中key的前缀
     public static final String DEFAULT_PREFIX = "CHAT:";
@@ -71,5 +72,13 @@ public class RedisChatMemoryRepository implements ChatMemoryRepository {
 
     private String getKey(String conversationId){
         return this.prefix + conversationId;
+    }
+
+    @Override
+    public void optimization(String conversationId) {
+        String key = this.getKey(conversationId);
+        BoundListOperations<String, String> ops = this.stringRedisTemplate.boundListOps(key);
+        // 从Redis列表右侧弹出2个元素-相当于删除两条记录
+        ops.rightPop(2);
     }
 }

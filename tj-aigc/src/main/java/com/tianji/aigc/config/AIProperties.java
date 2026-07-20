@@ -11,9 +11,16 @@ public class AIProperties {
 
     private System system; // 系统提示语，用于课程推荐、购买业务
 
+
     @Data
     public static class System {
         private Chat chat; // 系统提示语，用于课程推荐、购买业务
+        private System.Chat routeAgent; // 路由智能体系统提示词
+        private System.Chat recommendAgent; //推荐智能体 提示词
+        private System.Chat buyAgent; //购买课程智能体 提示词
+        private System.Chat consultAgent; //课程咨询智能体 提示词
+        private Chat knowledgeAgent; // 知识讲解智能体系统 提示词
+
 
         @Data
         public static class Chat {

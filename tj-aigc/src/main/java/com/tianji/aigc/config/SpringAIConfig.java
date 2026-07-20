@@ -1,5 +1,7 @@
 package com.tianji.aigc.config;
 
+import com.tianji.aigc.advisor.RecordOptimizationAdvisor;
+import com.tianji.aigc.memory.MyChatMemoryRepository;
 import com.tianji.aigc.memory.RedisChatMemoryRepository;
 import com.tianji.aigc.tools.CourseTools;
 import com.tianji.aigc.tools.OrderTools;
@@ -22,18 +24,22 @@ public class SpringAIConfig {
      private Integer maxMessages;
 
     /**
-     * 配置 ChatClient
+     * 配置 ChatClient-创建一个“大模型客户端对象”
      */
     @Bean
     public ChatClient chatClient(ChatClient.Builder chatClientBuilder,
                                  Advisor loggerAdvisor,// 日志记录器
                                  Advisor messageChatMemoryAdvisor, //对话记忆
+                                 Advisor recordOptimizationAdvisor, // 记录优化
                                  CourseTools courseTools, // 课程工具
-                                 OrderTools orderTools
+                                 OrderTools orderTools // 预下单工具
                                  ) {
+        /**
+         * 给这个 ChatClient 挂载一些“拦截器/增强器”
+         * */
         return chatClientBuilder
-                .defaultAdvisors(loggerAdvisor,messageChatMemoryAdvisor) //添加 Advisor 功能增强
-                .defaultTools(courseTools,orderTools) ////添加默认工具
+                .defaultAdvisors(loggerAdvisor,messageChatMemoryAdvisor,recordOptimizationAdvisor) //添加 Advisor 功能增强
+                //.defaultTools(courseTools,orderTools) 让每个 Agent 自己声明所需工具，不再所有智能体都用了
                 .build();
     }
 
@@ -45,9 +51,16 @@ public class SpringAIConfig {
         return new SimpleLoggerAdvisor();
     }
 
+    /**
+     * 优化对话历史记录
+     */
+    @Bean
+    public Advisor recordOptimizationAdvisor(MyChatMemoryRepository myChatMemoryRepository) {
+        return new RecordOptimizationAdvisor(myChatMemoryRepository);
+    }
     // 步骤1：首先创建（没有依赖）
     @Bean
-    public ChatMemoryRepository chatMemoryRepository(){
+    public RedisChatMemoryRepository chatMemoryRepository(){
         return new RedisChatMemoryRepository(); // ← 第一步执行
     }
 

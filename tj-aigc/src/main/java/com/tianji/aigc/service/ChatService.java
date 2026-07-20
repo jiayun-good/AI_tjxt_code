@@ -23,6 +23,12 @@ public interface ChatService {
      * @param sessionId 会话id
      * @return 对话id
      */
+    /**
+     * 获取对话id，规则：用户id_会话id
+     *
+     * @param sessionId 会话id
+     * @return 对话id
+     */
     static String getConversationId(String sessionId) {
         return UserContext.getUser() + "_" + sessionId;
     }
