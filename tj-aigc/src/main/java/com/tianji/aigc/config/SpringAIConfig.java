@@ -13,6 +13,8 @@ import org.springframework.ai.chat.client.advisor.api.Advisor;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.chat.memory.ChatMemoryRepository;
 import org.springframework.ai.chat.memory.MessageWindowChatMemory;
+import org.springframework.ai.chat.model.ChatModel;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -25,21 +27,35 @@ public class SpringAIConfig {
 
     /**
      * 配置 ChatClient-创建一个“大模型客户端对象”
+     * 在SpringAIConfig中不通过ChatClient.Builder构建ChatClient对象，而是通过注入ChatModel的方式，来创建不同的ChatClient对象。
      */
     @Bean
-    public ChatClient chatClient(ChatClient.Builder chatClientBuilder,
+    public ChatClient chatClient(//ChatClient.Builder chatClientBuilder,
+                                 @Qualifier("dashscopeChatModel") ChatModel dashScopeChatModel,
                                  Advisor loggerAdvisor,// 日志记录器
                                  Advisor messageChatMemoryAdvisor, //对话记忆
-                                 Advisor recordOptimizationAdvisor, // 记录优化
-                                 CourseTools courseTools, // 课程工具
-                                 OrderTools orderTools // 预下单工具
+                                 Advisor recordOptimizationAdvisor // 记录优化
+                                 //CourseTools courseTools, // 课程工具
+                                 //OrderTools orderTools // 预下单工具
                                  ) {
         /**
          * 给这个 ChatClient 挂载一些“拦截器/增强器”
          * */
-        return chatClientBuilder
+        return ChatClient.builder(dashScopeChatModel)
                 .defaultAdvisors(loggerAdvisor,messageChatMemoryAdvisor,recordOptimizationAdvisor) //添加 Advisor 功能增强
                 //.defaultTools(courseTools,orderTools) 让每个 Agent 自己声明所需工具，不再所有智能体都用了
+                .build();
+    }
+
+    /**
+     *openAi Bean
+     *  */
+    @Bean
+    public ChatClient openAiChatClient(@Qualifier("openAiChatModel") ChatModel openAiChatModel,
+                                       Advisor loggerAdvisor  // 日志记录器
+    ) {
+        return ChatClient.builder(openAiChatModel)
+                .defaultAdvisors(loggerAdvisor)
                 .build();
     }
 

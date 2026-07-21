@@ -40,6 +40,7 @@ import java.util.concurrent.TimeUnit;
 public class ChatServiceImpl implements ChatService {
 
     private final ChatClient chatClient;
+    private final ChatClient openAiChatClient;
     /*//并发包的线程安全的 HashMap
     private static final Map<String,Boolean> GENERATE_STATUS = new ConcurrentHashMap<>();*/
     @Resource
@@ -166,6 +167,18 @@ public class ChatServiceImpl implements ChatService {
     public void stop(String sessionId) {
         String generateKey = "CHAT:GENERATE:" + sessionId;
         stringRedisTemplate.delete((generateKey));
+    }
+
+    /**
+     * 文本聊天接口
+     * */
+    @Override
+    public String chatText(String question) {
+        return this.openAiChatClient.prompt()
+                .system(promptSystem -> promptSystem.text(this.systemPromptConfig.getTextSystemMessage().get()))
+                .user(question)
+                .call()
+                .content();
     }
 
 

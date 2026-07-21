@@ -55,6 +55,11 @@ public class AgentServiceImpl implements ChatService {
         this.findAgentByType(AgentTypeEnum.ROUTE).stop(sessionId);
     }
 
+    @Override
+    public String chatText(String question) {
+        return "";
+    }
+
     /**
      * 根据智能体类型，拿到智能体bean
      * */

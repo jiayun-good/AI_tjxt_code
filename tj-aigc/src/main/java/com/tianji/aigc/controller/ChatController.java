@@ -3,14 +3,12 @@ package com.tianji.aigc.controller;
 import com.tianji.aigc.service.ChatService;
 import com.tianji.aigc.vo.ChatDTO;
 import com.tianji.aigc.vo.ChatEventVO;
+import com.tianji.aigc.vo.TemplateVO;
 import com.tianji.common.annotations.NoWrapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import reactor.core.publisher.Flux;
 
 @Slf4j
@@ -20,6 +18,7 @@ import reactor.core.publisher.Flux;
 public class ChatController {
 
     private final ChatService chatService;
+    private final TemplateVO TEMPLATE_VO = new TemplateVO();
 
     @NoWrapper // 标记结果不进行包装
     @PostMapping(produces = MediaType.TEXT_EVENT_STREAM_VALUE)
@@ -30,5 +29,18 @@ public class ChatController {
     @PostMapping("/stop")
     public void stop(String sessionId){
         chatService.stop(sessionId);
+    }
+
+    @PostMapping("/text")
+    public String chatText(@RequestBody String question) {
+        return this.chatService.chatText(question);
+    }
+
+    /**
+     * 获取ai的功能的提示词
+     * */
+    @GetMapping("/templates")
+    public TemplateVO getTemplates() {
+        return TEMPLATE_VO;
     }
 }

@@ -26,7 +26,7 @@ tj:
   jdbc:
     database: tj_aigc #指定使用的数据库名
   ai:
-    chat-type: APP # ROUTE / ENHANCE / APP
+    chat-type: ENHANCE # ROUTE / ENHANCE / APP
     prompt:
       system:
         chat:
@@ -43,6 +43,8 @@ tj:
           data-id: consult-agent-system-message.txt
         knowledge-agent:
           data-id: knowledge-agent-system-message.txt
+        text:
+          data-id: text-system-chat-message.txt
 
 
     memory:

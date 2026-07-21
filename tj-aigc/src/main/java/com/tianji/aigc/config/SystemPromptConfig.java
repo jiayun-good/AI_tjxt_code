@@ -27,6 +27,7 @@ public class SystemPromptConfig {
     private final AtomicReference<String> buyAgentSystemMessage = new AtomicReference<>();
     private final AtomicReference<String> consultAgentSystemMessage = new AtomicReference<>();
     private final AtomicReference<String> knowledgeAgentSystemMessage = new AtomicReference<>();
+    private final AtomicReference<String> textSystemMessage = new AtomicReference<>();
 
 
 
@@ -39,6 +40,8 @@ public class SystemPromptConfig {
         loadConfig(aiProperties.getSystem().getBuyAgent(), buyAgentSystemMessage);
         loadConfig(aiProperties.getSystem().getConsultAgent(), consultAgentSystemMessage);
         loadConfig(aiProperties.getSystem().getKnowledgeAgent(), knowledgeAgentSystemMessage);
+        loadConfig(aiProperties.getSystem().getText(), textSystemMessage);
+
 
 
     }

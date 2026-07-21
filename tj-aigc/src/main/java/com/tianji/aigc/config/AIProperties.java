@@ -20,6 +20,8 @@ public class AIProperties {
         private System.Chat buyAgent; //购买课程智能体 提示词
         private System.Chat consultAgent; //课程咨询智能体 提示词
         private Chat knowledgeAgent; // 知识讲解智能体系统 提示词
+        private Chat text; // 文本提示语，用于问答回复、润色等文本类型的业务
+
 
 
         @Data
