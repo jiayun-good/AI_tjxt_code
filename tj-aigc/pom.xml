@@ -39,6 +39,16 @@
     </dependencyManagement>
 
     <dependencies>
+        <!--WebClient流式音频-->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webflux</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.squareup.okhttp3</groupId>
+            <artifactId>okhttp</artifactId>
+            <version>4.12.0</version>
+        </dependency>
         <!--引入OpenAI-->
         <dependency>
             <groupId>org.springframework.ai</groupId>
